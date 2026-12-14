@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Чат-бот</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div class="chat-container">
+    <form id="authForm" class="auth-form">
+      <h2>Вход в чат</h2>
+      <label>Логин <input id="username" minlength="3" maxlength="50" required autocomplete="username"></label>
+      <label>Пароль <input id="password" type="password" minlength="8" maxlength="128" required autocomplete="current-password"></label>
+      <div><button class="send-btn" type="submit">Войти</button> <button class="clear-btn auth-register" type="button" id="registerBtn">Регистрация</button></div>
+      <p id="authError" role="alert"></p>
+    </form>
+    <div id="chatView" class="chat-view" hidden>
+    <!-- Шапка -->
+    <div class="chat-header">
+      <h1>Чат-бот</h1>
+      <div><button class="clear-btn" id="clearBtn">Новый диалог</button> <button class="clear-btn" id="logoutBtn">Выйти</button></div>
+    </div>
+
+    <!-- Область отображения сообщений -->
+    <div class="chat-messages" id="chatMessages"></div>
+
+    <!-- Индикатор "Бот печатает..." -->
+    <div class="typing-indicator" id="typingIndicator">
+      <div class="avatar bot-avatar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="8" width="18" height="10" rx="5"></rect>
+          <circle cx="8.5" cy="13" r="1"></circle>
+          <circle cx="12" cy="13" r="1"></circle>
+          <circle cx="15.5" cy="13" r="1"></circle>
+          <path d="M12 8V4"></path>
+          <circle cx="12" cy="3" r="1"></circle>
+        </svg>
+      </div>
+      <span>Бот печатает...</span>
+    </div>
+
+    <!-- Поле ввода и кнопка отправки -->
+    <div class="chat-input-area">
+      <input type="text" class="chat-input" id="messageInput" placeholder="Введите ваше сообщение..." autocomplete="off">
+      <button class="send-btn" id="sendBtn">Отправить</button>
+    </div>
+    </div>
+  </div>
+
+  <script type="module" src="script.js"></script>
+</body>
+</html>
