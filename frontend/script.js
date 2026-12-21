@@ -1,16 +1,22 @@
 import { request, setToken, getToken } from './api.js';
+import { validEmail } from './validation.js';
 
-const auth = document.getElementById('authForm');
-const view = document.getElementById('chatView');
-const error = document.getElementById('authError');
-const chat = document.getElementById('chatMessages');
-const input = document.getElementById('messageInput');
-const send = document.getElementById('sendBtn');
-const clear = document.getElementById('clearBtn');
-const typing = document.getElementById('typingIndicator');
-const initial = 'Привет! Я простой бот. Спроси меня о чём-нибудь или напиши «что ты можешь?».';
+const byId = id => document.getElementById(id);
+const auth = byId('authForm');
+const identity = byId('email');
+const password = byId('password');
+const register = byId('registerBtn');
+const legacy = byId('legacyBtn');
+const error = byId('authError');
+const view = byId('chatView');
+const chat = byId('chatMessages');
+const input = byId('messageInput');
+const send = byId('sendBtn');
+const clear = byId('clearBtn');
+const logout = byId('logoutBtn');
+const typing = byId('typingIndicator');
 let sessionId = null;
-let busy = false;
+let legacyMode = false;
 
 function display(text, sender) {
   const row = document.createElement('div');
@@ -23,76 +29,157 @@ function display(text, sender) {
   bubble.textContent = text;
   row.append(avatar, bubble);
   chat.append(row);
-  chat.scrollTop = chat.scrollHeight;
 }
-function setBusy(value) {
-  busy = value;
-  input.disabled = send.disabled = clear.disabled = value;
-  document.getElementById('logoutBtn').disabled = value;
-  typing.classList.toggle('active', value);
-}
-function showAuth() { auth.hidden = false; view.hidden = true; sessionId = null; }
-async function openChat() {
-  let saved = localStorage.getItem('botti-session');
-  let messages = [];
-  if (saved) {
-    try { messages = await request(`/chat/history/${saved}`); sessionId = Number(saved); }
-    catch (err) { if (err.message === 'Необходимо войти') throw err; localStorage.removeItem('botti-session'); }
-  }
-  if (!sessionId) {
-    const session = await request('/chat/session', 'POST');
-    sessionId = session.id;
-    localStorage.setItem('botti-session', String(sessionId));
-  }
+
+function showAuth(message = '') {
+  setToken('');
+  sessionId = null;
   chat.replaceChildren();
-  display(initial, 'bot');
+  input.value = password.value = '';
+  auth.hidden = false;
+  view.hidden = true;
+  error.textContent = message;
+}
+
+function showChat(id, messages = []) {
+  sessionId = id;
+  localStorage.setItem('botti-session', String(id));
+  chat.replaceChildren();
+  display('Привет! Я Ботти. Напиши «что ты можешь?», чтобы увидеть список тем.', 'bot');
   messages.forEach(message => display(message.text, message.sender));
+  password.value = input.value = '';
   auth.hidden = true;
   view.hidden = false;
+  chat.scrollTop = chat.scrollHeight;
+  input.focus();
 }
-function credentials() { return { username: document.getElementById('username').value.trim(), password: document.getElementById('password').value }; }
+
+async function newChat() {
+  const session = await request('/chat/session', 'POST');
+  showChat(session.id);
+}
+
+async function openChat() {
+  const saved = Number(localStorage.getItem('botti-session'));
+  if (Number.isSafeInteger(saved) && saved > 0) {
+    try {
+      const messages = await request(`/chat/history/${saved}`);
+      showChat(saved, messages);
+      return;
+    } catch (err) {
+      if (err.status !== 404) throw err;
+    }
+  }
+  await newChat();
+}
+
+function lockForm(locked) {
+  for (const control of auth.elements) control.disabled = locked;
+}
+
+legacy.addEventListener('click', () => {
+  legacyMode = !legacyMode;
+  identity.type = legacyMode ? 'text' : 'email';
+  identity.maxLength = legacyMode ? 50 : 254;
+  identity.placeholder = legacyMode ? 'Старый логин' : 'name@example.com';
+  byId('identityLabel').textContent = legacyMode ? 'Старый логин' : 'Электронная почта';
+  legacy.textContent = legacyMode ? 'Вернуться ко входу по email' : 'Войти по старому логину';
+  legacy.setAttribute('aria-pressed', String(legacyMode));
+  register.hidden = legacyMode;
+  identity.value = password.value = error.textContent = '';
+  identity.focus();
+});
+
+auth.addEventListener('input', () => { error.textContent = ''; });
 auth.addEventListener('submit', async event => {
-  event.preventDefault(); error.textContent = '';
+  event.preventDefault();
+  if (identity.disabled) return;
+  const value = identity.value.trim();
+  if (legacyMode ? !value : !validEmail(value)) {
+    error.textContent = legacyMode ? 'Введите старый логин' : 'Введите email в формате name@example.com';
+    identity.focus();
+    return;
+  }
+  if (!password.value.trim() || password.value.length < 8 || password.value.length > 128) {
+    error.textContent = 'Введите пароль длиной от 8 до 128 символов';
+    password.focus();
+    return;
+  }
+  const data = { [legacyMode ? 'username' : 'email']: value, password: password.value };
+  error.textContent = '';
+  lockForm(true);
   try {
-    const data = await request('/auth/login', 'POST', credentials());
-    setToken(data.access_token);
-    await openChat();
-    document.getElementById('password').value = '';
-  } catch (err) { error.textContent = err.message; }
+    if (!legacyMode && event.submitter === register) {
+      await request('/auth/register', 'POST', data);
+      error.textContent = 'Регистрация успешна. Теперь нажмите «Войти».';
+    } else {
+      const result = await request('/auth/login', 'POST', data);
+      setToken(result.access_token);
+      await openChat();
+    }
+  } catch (err) {
+    error.textContent = err.message;
+  } finally {
+    lockForm(false);
+  }
 });
-document.getElementById('registerBtn').addEventListener('click', async () => {
-  if (!auth.reportValidity()) return;
-  try { await request('/auth/register', 'POST', credentials()); error.textContent = 'Регистрация успешна. Теперь войдите.'; }
-  catch (err) { error.textContent = err.message; }
+
+logout.addEventListener('click', () => {
+  localStorage.removeItem('botti-session');
+  showAuth();
 });
-document.getElementById('logoutBtn').addEventListener('click', () => { setToken(''); localStorage.removeItem('botti-session'); showAuth(); });
-clear.addEventListener('click', async () => {
-  if (busy) return;
-  setBusy(true);
-  try {
-    const session = await request('/chat/session', 'POST');
-    sessionId = session.id;
-    localStorage.setItem('botti-session', String(sessionId));
-    chat.replaceChildren(); display(initial, 'bot');
-  } catch (err) { display(`Ошибка: ${err.message}`, 'bot'); }
-  finally { setBusy(false); }
-});
-async function handleSend() {
-  if (busy || !sessionId) return;
-  const text = input.value.trim();
-  if (!text || text.length > 500) { input.setCustomValidity('Введите от 1 до 500 символов'); input.reportValidity(); return; }
-  input.setCustomValidity('');
-  display(text, 'user');
-  input.value = '';
-  setBusy(true);
-  try {
-    const [data] = await Promise.all([request('/chat/message', 'POST', {session_id: sessionId, text}), new Promise(resolve => setTimeout(resolve, 1000))]);
-    display(data.bot_message.text, 'bot');
-  } catch (err) { display(`Не удалось отправить сообщение: ${err.message}`, 'bot'); }
-  finally { setBusy(false); input.focus(); }
+
+function lockChat(locked) {
+  input.disabled = send.disabled = clear.disabled = logout.disabled = locked;
 }
+
+async function runChatAction(action) {
+  if (send.disabled || !sessionId) return;
+  lockChat(true);
+  try {
+    await action();
+  } catch (err) {
+    if (err.status === 401) showAuth('Срок входа истёк. Войдите снова.');
+    else display(err.message, 'bot');
+  } finally {
+    typing.classList.remove('active');
+    lockChat(false);
+    chat.scrollTop = chat.scrollHeight;
+    if (!view.hidden) input.focus();
+  }
+}
+
+clear.addEventListener('click', () => runChatAction(newChat));
+
+function handleSend() {
+  const text = input.value.trim();
+  if (!text || [...text].length > 500) {
+    input.setCustomValidity('Введите от 1 до 500 символов');
+    input.reportValidity();
+    return;
+  }
+  runChatAction(async () => {
+    typing.classList.add('active');
+    const result = await request('/chat/message', 'POST', { session_id: sessionId, text });
+    display(result.user_message.text, 'user');
+    display(result.bot_message.text, 'bot');
+    input.value = '';
+  });
+}
+
 input.addEventListener('input', () => input.setCustomValidity(''));
-input.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); handleSend(); } });
+input.addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !event.isComposing) {
+    event.preventDefault();
+    handleSend();
+  }
+});
 send.addEventListener('click', handleSend);
-if (getToken()) openChat().catch(() => { setToken(''); showAuth(); });
-else showAuth();
+
+if (getToken()) {
+  lockForm(true);
+  openChat().catch(err => {
+    if (err.status === 401) showAuth('Войдите снова, чтобы продолжить диалог.');
+    else error.textContent = `${err.message} Обновите страницу для повторной загрузки чата.`;
+  }).finally(() => lockForm(false));
+}

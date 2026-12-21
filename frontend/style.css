@@ -200,7 +200,24 @@ body {
 .auth-form label { display: flex; flex-direction: column; gap: 6px; }
 .auth-form input { padding: 10px; border: 1px solid var(--accent); border-radius: 8px; }
 .auth-register { color: var(--text); border-color: var(--accent); }
-#authError { color: #9c332c; }
+#authError { color: #853124; line-height: 1.4; font-size: 14px; }
+.auth-form { overflow-y: auto; }
+.auth-form input { min-width: 0; font-size: 16px; }
+.auth-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+#legacyBtn {
+  align-self: flex-start;
+  color: #654b2b;
+  background: transparent;
+  border: 0;
+  padding: 6px 0;
+  font-size: 14px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.chat-header, .clear-btn, .send-btn, .message-row.user .bubble { color: #302313; }
+.chat-header { flex-wrap: wrap; gap: 6px; }
+.bubble { min-width: 0; overflow-wrap: anywhere; }
 .send-btn:hover { background-color: #b59467; }
 .send-btn:disabled { opacity: .5; cursor: wait; }
 .chat-header h1::before { content: '✦ '; }

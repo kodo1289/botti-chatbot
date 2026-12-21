@@ -9,11 +9,17 @@
 <body>
 
   <div class="chat-container">
-    <form id="authForm" class="auth-form">
+    <form id="authForm" class="auth-form" novalidate>
       <h2>Вход в чат</h2>
-      <label>Логин <input id="username" minlength="3" maxlength="50" required autocomplete="username"></label>
+      <label><span id="identityLabel">Электронная почта</span>
+        <input id="email" type="email" maxlength="254" placeholder="name@example.com" required autocomplete="username" aria-describedby="authError">
+      </label>
       <label>Пароль <input id="password" type="password" minlength="8" maxlength="128" required autocomplete="current-password"></label>
-      <div><button class="send-btn" type="submit">Войти</button> <button class="clear-btn auth-register" type="button" id="registerBtn">Регистрация</button></div>
+      <div class="auth-actions">
+        <button class="send-btn" type="submit">Войти</button>
+        <button class="clear-btn auth-register" type="submit" id="registerBtn">Регистрация</button>
+      </div>
+      <button id="legacyBtn" type="button" aria-pressed="false">Войти по старому логину</button>
       <p id="authError" role="alert"></p>
     </form>
     <div id="chatView" class="chat-view" hidden>
@@ -24,7 +30,7 @@
     </div>
 
     <!-- Область отображения сообщений -->
-    <div class="chat-messages" id="chatMessages"></div>
+    <div class="chat-messages" id="chatMessages" role="log" aria-label="Сообщения"></div>
 
     <!-- Индикатор "Бот печатает..." -->
     <div class="typing-indicator" id="typingIndicator">

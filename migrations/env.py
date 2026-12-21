@@ -1,24 +1,20 @@
 from alembic import context
-from sqlalchemy import engine_from_config, pool
+from sqlalchemy import create_engine, pool
+
+from backend.core.config import database_url
 from backend.models import Base
 
-config = context.config
-target_metadata = Base.metadata
+url = database_url().set(drivername="sqlite")
+options = dict(target_metadata=Base.metadata, render_as_batch=True, compare_type=True)
 
-def run_migrations_offline():
-    context.configure(url=config.get_main_option('sqlalchemy.url'), target_metadata=target_metadata, literal_binds=True)
+if context.is_offline_mode():
+    context.configure(url=url, literal_binds=True, **options)
     with context.begin_transaction():
         context.run_migrations()
-
-def run_migrations_online():
-    engine = engine_from_config(config.get_section(config.config_ini_section), prefix='sqlalchemy.', poolclass=pool.NullPool)
+else:
+    engine = create_engine(url, poolclass=pool.NullPool)
     with engine.connect() as connection:
-        context.configure(connection=connection, target_metadata=target_metadata)
+        context.configure(connection=connection, **options)
         with context.begin_transaction():
             context.run_migrations()
     engine.dispose()
-
-if context.is_offline_mode():
-    run_migrations_offline()
-else:
-    run_migrations_online()
